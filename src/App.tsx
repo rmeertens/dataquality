@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { analyze, type Analysis } from "./analysis/scan";
 import { fmt } from "./analysis/stats";
 import { openMcap } from "./mcap/reader";
+import { setZoom } from "./ui/zoom";
 import { EXAMPLES } from "./ui/examples";
 import { Cameras } from "./ui/Cameras";
 import { Frames } from "./ui/Frames";
@@ -44,6 +45,7 @@ export function App() {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const a = runs[active];
+  useEffect(() => setZoom(undefined), [a?.id]);
 
   const load = async (files: { blob: Blob; name: string }[]) => {
     setError("");

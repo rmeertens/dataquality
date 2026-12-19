@@ -36,4 +36,8 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`.
 
 ## Open example recordings
 
-The landing page offers one-click open recordings (car, quadruped, humanoid, robot arm, shuttle bus, underwater ROV, simulated lunar rover), downloaded by the browser straight from Hugging Face. The list with sources and licences is in `src/ui/examples.ts`. Any CORS-enabled MCAP can also be opened with `?url=https://…/file.mcap`.
+The landing page offers one-click open recordings (car, quadruped, humanoid, robot arms, shuttle bus, underwater ROV, lunar rover, two drones, warehouse AMR), downloaded by the browser straight from Hugging Face. The list with sources and licences is in `src/ui/examples.ts`. Any CORS-enabled MCAP can also be opened with `?url=https://…/file.mcap`.
+
+## Zooming
+
+Every time plot and the Timing timeline share one zoom window: drag sideways to select a time range, scroll to zoom around the pointer, shift+scroll to pan, double-click to reset. The Trajectory tab zooms with scroll and pans with drag.

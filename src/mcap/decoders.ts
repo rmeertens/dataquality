@@ -32,7 +32,17 @@ function startsWithHeader(defs: MessageDefinition[]): boolean {
 
 export function makeDecoder(schema: SchemaLike | undefined, messageEncoding: string): TopicDecoder {
   if (messageEncoding === "json") {
-    return { decode: (data) => JSON.parse(textDecoder.decode(data)) };
+    return {
+      decode: (data) => {
+        const text = textDecoder.decode(data);
+        try {
+          return JSON.parse(text);
+        } catch {
+          // Python writers emit bare NaN / Infinity, which JSON does not allow.
+          return JSON.parse(text.replace(/(?<=[:,[]\s*)-?(NaN|Infinity)(?=\s*[,}\]])/g, "null"));
+        }
+      },
+    };
   }
   if (!schema) throw new Error(`no schema for ${messageEncoding} channel`);
   const text = () => textDecoder.decode(schema.data);

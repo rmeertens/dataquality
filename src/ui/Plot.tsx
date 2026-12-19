@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { getZoom, setZoom, subscribeZoom, useZoom, wheelZoom } from "./zoom";
 
 export interface PlotSeries {
   label: string;
@@ -27,14 +28,17 @@ export function Plot({ title, x, ys, series, yLabel, height = 200, cursor, onSee
   const plot = useRef<uPlot | undefined>(undefined);
   const cursorRef = useRef(cursor);
   cursorRef.current = cursor;
+  const zoom = useZoom();
+  const zoomable = xRange != undefined;
 
   useEffect(() => {
     const el = host.current!;
+    let dragged = false;
     const opts: uPlot.Options = {
       title,
       width: el.clientWidth || 600,
       height,
-      scales: { x: { time: false, range: xRange ? () => xRange : undefined } },
+      scales: { x: { time: false, range: xRange ? () => getZoom() ?? xRange : undefined } },
       axes: [
         { ...AXIS, label: "time since start (s)", labelSize: 18, size: 30 },
         { ...AXIS, label: yLabel, labelSize: 18, size: 60 },
@@ -50,8 +54,18 @@ export function Plot({ title, x, ys, series, yLabel, height = 200, cursor, onSee
         })),
       ],
       legend: { live: false },
-      cursor: { drag: { x: true, y: false } },
+      cursor: { drag: { x: true, y: false, setScale: !zoomable } },
       hooks: {
+        setSelect: [
+          (u) => {
+            if (!zoomable || u.select.width < 4) return;
+            const min = u.posToVal(u.select.left, "x");
+            const max = u.posToVal(u.select.left + u.select.width, "x");
+            dragged = true;
+            u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+            setZoom([min, max]);
+          },
+        ],
         draw: [
           (u) => {
             const c = cursorRef.current;
@@ -73,15 +87,30 @@ export function Plot({ title, x, ys, series, yLabel, height = 200, cursor, onSee
     const u = new uPlot(opts, [Array.from(x), ...ys.map((y) => Array.from(y))] as uPlot.AlignedData, el);
     plot.current = u;
     const click = (e: MouseEvent) => {
+      if (dragged) {
+        dragged = false;
+        return;
+      }
       if (!onSeek) return;
       const rect = u.over.getBoundingClientRect();
       onSeek(u.posToVal(e.clientX - rect.left, "x"));
     };
     u.over.addEventListener("click", click);
+    const rescale = () => {
+      const z = getZoom() ?? xRange;
+      if (z) u.setScale("x", { min: z[0], max: z[1] });
+    };
+    let unsub = () => {};
+    if (zoomable) {
+      unsub = subscribeZoom(rescale);
+      u.over.addEventListener("wheel", (e) => wheelZoom(e, xRange!, u.posToVal(e.clientX - u.over.getBoundingClientRect().left, "x")), { passive: false });
+      u.over.addEventListener("dblclick", () => setZoom(undefined));
+    }
     const ro = new ResizeObserver(() => u.setSize({ width: el.clientWidth, height }));
     ro.observe(el);
     return () => {
       ro.disconnect();
+      unsub();
       u.destroy();
     };
   }, [x, ys.length, ...ys, title]);
@@ -90,5 +119,14 @@ export function Plot({ title, x, ys, series, yLabel, height = 200, cursor, onSee
     plot.current?.redraw(false);
   }, [cursor]);
 
-  return <div class="plot" ref={host} />;
+  return (
+    <div class="plot">
+      {zoomable && zoom && (
+        <button class="reset-zoom" onClick={() => setZoom(undefined)}>
+          Reset zoom
+        </button>
+      )}
+      <div ref={host} />
+    </div>
+  );
 }

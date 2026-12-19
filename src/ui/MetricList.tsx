@@ -6,7 +6,7 @@ export function MetricList() {
       {METRICS.map((m) => (
         <div class="metric">
           <h3>{m.topic}</h3>
-          <p class="talk">“{m.talk}”</p>
+          <p class="talk">{m.talk ? `“${m.talk}”` : m.note}</p>
           <div class="metric-cols">
             <div>
               <h4>Checked automatically</h4>

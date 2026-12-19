@@ -21,6 +21,9 @@ export function Trajectory({ a, runs, t, onSeek }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(900);
   const view = useRef<{ x0: number; y0: number; s: number } | undefined>(undefined);
+  /** Pan/zoom chosen by the user; undefined = fit everything. */
+  const [user, setUser] = useState<{ x0: number; y0: number; s: number } | undefined>();
+  const moved = useRef(false);
   useEffect(() => {
     const el = ref.current?.parentElement;
     if (!el) return;
@@ -62,13 +65,13 @@ export function Trajectory({ a, runs, t, onSeek }: Props) {
         minY = Math.min(minY, y);
         maxY = Math.max(maxY, y);
       }
-    const s = Math.min((width - 80) / Math.max(maxX - minX, 1), (H - 80) / Math.max(maxY - minY, 1));
-    const x0 = (minX + maxX) / 2;
-    const y0 = (minY + maxY) / 2;
+    const s = user?.s ?? Math.min((width - 80) / Math.max(maxX - minX, 1), (H - 80) / Math.max(maxY - minY, 1));
+    const x0 = user?.x0 ?? (minX + maxX) / 2;
+    const y0 = user?.y0 ?? (minY + maxY) / 2;
     view.current = { x0, y0, s };
     const P = (x: number, y: number): [number, number] => [width / 2 + (x - x0) * s, H / 2 - (y - y0) * s];
     // Grid with a readable spacing.
-    const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].find((g) => g * s > 50) ?? 10000;
+    const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 5000].find((g) => g * s > 50) ?? 10000;
     ctx.strokeStyle = "#1c222c";
     ctx.fillStyle = "#6e7681";
     ctx.font = "11px ui-monospace, monospace";
@@ -144,11 +147,49 @@ export function Trajectory({ a, runs, t, onSeek }: Props) {
         ctx.stroke();
       }
     });
-  }, [shown, t, width]);
+  }, [shown, t, width, user]);
+  useEffect(() => setUser(undefined), [topic, a.id]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      const v = view.current;
+      if (!v) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const dx = e.clientX - r.left - r.width / 2;
+      const dy = e.clientY - r.top - H / 2;
+      const f = Math.exp(-e.deltaY * 0.0015);
+      // Keep the point under the pointer fixed.
+      const wx = v.x0 + dx / v.s;
+      const wy = v.y0 - dy / v.s;
+      const s2 = v.s * f;
+      setUser({ s: s2, x0: wx - dx / s2, y0: wy + dy / s2 });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [tracks.length]);
+  const down = (e: MouseEvent) => {
+    const v = view.current;
+    if (!v) return;
+    const start = { x: e.clientX, y: e.clientY, ...v };
+    moved.current = false;
+    const move = (ev: MouseEvent) => {
+      if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) > 4) moved.current = true;
+      if (moved.current) setUser({ s: start.s, x0: start.x0 - (ev.clientX - start.x) / start.s, y0: start.y0 + (ev.clientY - start.y) / start.s });
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
 
   if (tracks.length === 0) return <p class="pad hint">No pose, odometry or GPS topics in this recording.</p>;
   const current = tracks.find((x) => x.topic === topic);
   const click = (e: MouseEvent) => {
+    if (moved.current) return;
     const v = view.current;
     const tr = current;
     if (!v || !tr) return;
@@ -188,6 +229,10 @@ export function Trajectory({ a, runs, t, onSeek }: Props) {
             <input type="checkbox" checked={allRuns} onChange={(e) => setAllRuns((e.target as HTMLInputElement).checked)} /> Show all {runs.length} loaded files
           </label>
         )}
+        <button disabled={!user} onClick={() => setUser(undefined)}>
+          Reset view
+        </button>
+        <span class="hint">scroll to zoom, drag to pan</span>
         {current && (
           <span class="val">
             {fmt.m(current.length)} travelled · {current.jumps.length} jump{current.jumps.length === 1 ? "" : "s"}
@@ -195,7 +240,7 @@ export function Trajectory({ a, runs, t, onSeek }: Props) {
         )}
       </div>
       <div>
-        <canvas ref={ref} onClick={click} style={{ width: "100%", height: `${H}px` }} />
+        <canvas ref={ref} onClick={click} onMouseDown={down} onDblClick={() => setUser(undefined)} style={{ width: "100%", height: `${H}px` }} />
       </div>
     </div>
   );

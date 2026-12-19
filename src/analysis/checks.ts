@@ -4,6 +4,7 @@ import { SECTORS } from "./scan";
 import { GRID_H, GRID_W } from "./image";
 import { fmt, llaToLocal, median, quantile, rateStats, sortedCopy } from "./stats";
 import { pickBaseFrame } from "./tf";
+import { moreChecks } from "./checks2";
 
 export type Status = "fail" | "warn" | "pass" | "info";
 
@@ -28,14 +29,16 @@ export interface Check {
   tab?: string;
 }
 
-export const CATEGORIES: { id: string; title: string; talk: string }[] = [
+export const CATEGORIES: { id: string; title: string; talk?: string; note?: string }[] = [
   { id: "rate", title: "Time between samples", talk: "Monitor time between samples: do you drop images somewhere?" },
   { id: "time", title: "Timestamps", talk: "Is your reference time common between sensors? Decide and understand what your timestamp represents." },
   { id: "calib", title: "Calibration & transforms", talk: "Log raw and store calibration with the dataset. Good transforms make cross-visualisation trivial." },
   { id: "coords", title: "Coordinate systems", talk: "Understand which one you are using. Is that sensor the sensor you think (left/right, right side up)?" },
   { id: "camera", title: "Cameras", talk: "Automate cheap checks: blur, exposure, frozen frames, occlusion." },
   { id: "lidar", title: "LiDAR", talk: "Dirty or blocked lidar is not detected unless you look. Know your point density and range." },
+  { id: "nav", title: "IMU, GNSS & odometry", note: "Not from the talk: the signals localisation is built on have to be alive, finite and consistent with each other." },
   { id: "run", title: "Start & end of run", talk: "Monitor start and end of runs: do you start where the previous run ended, or teleport?" },
+  { id: "robot", title: "Robot state & self-reports", note: "Not from the talk: joints that jump, and the errors the robot already reported about itself." },
   { id: "artifacts", title: "Versioned artifacts", talk: "Version artifacts: configs + calibrations + datasets + code revisions." },
   { id: "file", title: "File health", talk: "Usable out of the box? Can every message be decoded?" },
 ];
@@ -1223,6 +1226,7 @@ export function runChecks(a: Analysis): Check[] {
   guard("run", () => runChecksFor(a, out));
   guard("artifacts", () => artifactChecks(a, out));
   guard("file", () => fileChecks(a, out));
+  moreChecks(a, out, guard);
   return out;
 }
 

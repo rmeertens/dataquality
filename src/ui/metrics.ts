@@ -1,7 +1,9 @@
 /** The list of metrics distilled from the talk, and where each one is checked. */
 export interface Metric {
   topic: string;
-  talk: string;
+  talk?: string;
+  /** Our own words, shown without quotation marks. */
+  note?: string;
   automatic: string[];
   visual: string[];
 }
@@ -59,6 +61,7 @@ export const METRICS: Metric[] = [
     talk: "Automate cheap checks: blur, FPS, drops, occlusion. Are your sensors clean, working, attached?",
     automatic: [
       "Sharpness (variance of the Laplacian) over time, frames far softer than usual",
+      "Contrast (flat, washed-out frames), colour cast, one camera exposed differently from the rest",
       "Exposure: brightness, crushed blacks, blown highlights",
       "Frozen (repeated) frames and resolution changes",
       "Regions of the image that never show any texture (blocked or dirty lens)",
@@ -70,6 +73,7 @@ export const METRICS: Metric[] = [
     talk: "Common issues: bad lidar-to-vehicle and lidar-to-lidar calibration, dirty or blocked lidar not detected, unrealistic expectations of point density. It is hard to show 3D problems on a 2D screen.",
     automatic: [
       "Valid points per scan, scans with far fewer returns, slow decline (dirt)",
+      "Returns on the robot's own body, intensity actually filled in, per-point timestamps for de-skewing",
       "Share of invalid (NaN / zero) points",
       "Azimuth sectors that are blind all the time, or lose their returns for a while",
       "Range actually achieved: median, 95th percentile, farthest return",
@@ -87,6 +91,7 @@ export const METRICS: Metric[] = [
     talk: "Does the robot start the next run where the previous one ended, or does it magically teleport?",
     automatic: [
       "Position jumps within a run on every pose, odometry and GPS topic",
+      "Whether the robot is at rest when the recording starts and stops",
       "Start and end position, distance travelled",
       "With several files dropped: distance between the end of one run and the start of the next",
     ],
@@ -96,6 +101,38 @@ export const METRICS: Metric[] = [
     topic: "Versioned artifacts",
     talk: "Version artifacts: configs + calibrations + datasets + code revisions.",
     automatic: ["Calibration, configuration and code revision are present in topics, MCAP metadata or attachments"],
+    visual: [],
+  },
+  {
+    topic: "More timing and calibration checks",
+    note: "Know what your timestamps represent, log raw data, and know your bandwidth.",
+    automatic: [
+      "Messages delivered in bursts although the sensor stamps are even",
+      "Stamps in the future, clock steps mid-run, varying recording latency",
+      "Truncated or nearly empty messages, judged on the size of every message",
+      "Data rate per topic, ROS 2 QoS next to the drops, image vs camera info counts",
+      "Field of view from the intrinsics, raw vs rectified vs lossy images",
+      "Sensor positions (copied or implausible extrinsics), moving transforms that stall",
+      "The same data recorded under two topic names",
+    ],
+    visual: ["Timing: every plot and the timeline zoom together (drag, scroll, double-click to reset)"],
+  },
+  {
+    topic: "IMU, GNSS and odometry (beyond the talk)",
+    note: "The signals localisation is built on have to be alive, finite and consistent with each other.",
+    automatic: [
+      "IMU: stuck, constant, clipped or NaN samples; placeholder covariances; invalid orientation",
+      "GNSS: fix lost, 0°/0° or NaN positions, reported accuracy",
+      "Poses: NaN positions, non-unit quaternions, impossible speed or acceleration",
+      "Odometry velocity integrated vs distance from its own positions",
+      "Distance travelled according to each position source",
+    ],
+    visual: ["Trajectory: scroll to zoom, drag to pan"],
+  },
+  {
+    topic: "Robot state and self-reports (beyond the talk)",
+    note: "The robot often already told you what was wrong.",
+    automatic: ["Joint positions that jump, never move or are NaN", "Warnings and errors in diagnostics", "Errors in /rosout and other log topics"],
     visual: [],
   },
 ];

@@ -6,6 +6,7 @@ import { pickBaseFrame } from "../analysis/tf";
 import { depthColor } from "../analysis/camera";
 import { cloudTopics, loadScan, useAsync } from "./hooks";
 import { Plot } from "./Plot";
+import { setZoom, useZoom, wheelZoom } from "./zoom";
 import { pointsObject, Scene3D, SENSOR_COLORS } from "./Scene3D";
 
 interface Props {
@@ -38,20 +39,32 @@ function SectorMap({ a, info, t, onSeek }: Props & { info: TopicInfo }) {
     });
     ctx.putImageData(img, 0, 0);
   }, [info]);
+  const zoom = useZoom();
   if (samples.length < 2) return null;
-  const t0 = samples[0]!.t;
-  const t1 = samples[samples.length - 1]!.t;
+  const s0 = samples[0]!.t;
+  const s1 = samples[samples.length - 1]!.t;
+  const t0 = zoom ? zoom[0] : s0;
+  const t1 = zoom ? zoom[1] : s1;
+  // The canvas always holds the whole recording; zooming stretches and shifts it inside the clipped wrapper.
+  const scale = (s1 - s0) / (t1 - t0 || 1);
+  const shift = ((s0 - t0) / (t1 - t0 || 1)) * 100;
   return (
     <div class="sector">
       <div class="sector-title">{info.topic}: returns per 5° of azimuth over time (top = +180°, left side; bottom = −180°). Dark bands are blind sectors.</div>
       <div
         class="sector-wrap"
+        style={{ overflow: "hidden" }}
+        onWheel={(e) => {
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          wheelZoom(e, [0, a.duration], t0 + ((e.clientX - r.left) / r.width) * (t1 - t0));
+        }}
+        onDblClick={() => setZoom(undefined)}
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           onSeek(t0 + ((e.clientX - r.left) / r.width) * (t1 - t0));
         }}
       >
-        <canvas ref={ref} />
+        <canvas ref={ref} style={{ width: `${scale * 100}%`, marginLeft: `${shift}%`, maxWidth: "none" }} />
         <div class="cursor" style={{ left: `${Math.max(0, Math.min(1, (t - t0) / (t1 - t0 || 1))) * 100}%` }} />
       </div>
     </div>

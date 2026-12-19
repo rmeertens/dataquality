@@ -109,6 +109,10 @@ export interface ImageMetrics {
   /** Fraction of pixels that are crushed to black / blown out. */
   dark: number;
   bright: number;
+  /** Spread between the 5th and 95th brightness percentile (0–255): low = fog, lens cap, dirt. */
+  contrast: number;
+  /** Mean of each colour channel. */
+  rgb: [number, number, number];
   /** Per-cell local contrast (std) on a GRID_W x GRID_H grid. */
   cellStd: Float32Array;
 }
@@ -131,8 +135,16 @@ export function imageMetrics(bitmap: ImageBitmap): ImageMetrics {
   let sum = 0;
   let dark = 0;
   let bright = 0;
+  const hist = new Uint32Array(256);
+  let sr = 0;
+  let sg = 0;
+  let sb = 0;
   for (let i = 0; i < g.length; i++) {
     const v = 0.299 * rgba[i * 4]! + 0.587 * rgba[i * 4 + 1]! + 0.114 * rgba[i * 4 + 2]!;
+    sr += rgba[i * 4]!;
+    sg += rgba[i * 4 + 1]!;
+    sb += rgba[i * 4 + 2]!;
+    hist[Math.min(255, Math.round(v))]!++;
     g[i] = v;
     sum += v;
     if (v < 8) dark++;
@@ -171,7 +183,17 @@ export function imageMetrics(bitmap: ImageBitmap): ImageMetrics {
       cellStd[cy * GRID_W + cx] = c > 0 ? Math.sqrt(Math.max(0, s2 / c - (s / c) ** 2)) : 0;
     }
   }
+  const pct = (f: number) => {
+    let c = 0;
+    for (let v = 0; v < 256; v++) {
+      c += hist[v]!;
+      if (c >= f * g.length) return v;
+    }
+    return 255;
+  };
   return {
+    contrast: pct(0.95) - pct(0.05),
+    rgb: [sr / g.length, sg / g.length, sb / g.length],
     width: bitmap.width,
     height: bitmap.height,
     sharpness: n > 0 ? ls2 / n - (ls / n) ** 2 : 0,

@@ -142,7 +142,7 @@ export function Summary({ a, runs, onSeek, onTab, tabNames }: Props) {
         return (
           <section>
             <h2>{cat.title}</h2>
-            <p class="talk">“{cat.talk}”</p>
+            <p class="talk">{cat.talk ? `“${cat.talk}”` : cat.note}</p>
             {list.map((c) => (
               <CheckCard key={`${a.id}-${c.id}`} c={c} onSeek={onSeek} onTab={onTab} tabNames={tabNames} />
             ))}

@@ -15,6 +15,9 @@ const KINDS: Record<string, Kind> = {
   "sensor_msgs/PointCloud2": "cloud",
   "sensor_msgs/LaserScan": "cloud",
   "foxglove.PointCloud": "cloud",
+  "foxglove.LaserScan": "cloud",
+  "livox_ros_driver2/CustomMsg": "cloud",
+  "livox_ros_driver/CustomMsg": "cloud",
   "sensor_msgs/CameraInfo": "caminfo",
   "foxglove.CameraCalibration": "caminfo",
   "tf2_msgs/TFMessage": "tf",
@@ -233,6 +236,36 @@ const FOX_TYPES = ["", "u8", "i8", "u16", "i16", "u32", "i32", "f32", "f64"];
 
 export function toCloud(msg: any, schema: string): NCloud {
   const frameId = frameIdOf(msg) ?? "";
+  if (schema.endsWith("/CustomMsg")) {
+    const pts = (msg.points ?? []) as any[];
+    const xyz = new Float32Array(pts.length * 3);
+    const inten = new Float32Array(pts.length);
+    for (let i = 0; i < pts.length; i++) {
+      xyz[i * 3] = pts[i].x;
+      xyz[i * 3 + 1] = pts[i].y;
+      xyz[i * 3 + 2] = pts[i].z;
+      inten[i] = pts[i].reflectivity;
+    }
+    return { frameId, total: pts.length, xyz, intensity: inten };
+  }
+  if (schema === "foxglove.LaserScan") {
+    const ranges = msg.ranges as ArrayLike<number>;
+    const n = ranges.length;
+    const xyz = new Float32Array(n * 3);
+    const inten = msg.intensities?.length === n ? new Float32Array(n) : undefined;
+    const step = n > 1 ? (msg.end_angle - msg.start_angle) / (n - 1) : 0;
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const r = ranges[i]!;
+      if (!Number.isFinite(r) || r <= 0) continue;
+      const a = msg.start_angle + i * step;
+      xyz[k * 3] = r * Math.cos(a);
+      xyz[k * 3 + 1] = r * Math.sin(a);
+      if (inten) inten[k] = msg.intensities[i];
+      k++;
+    }
+    return { frameId, total: n, xyz: xyz.subarray(0, k * 3), intensity: inten?.subarray(0, k) };
+  }
   if (schema === "sensor_msgs/LaserScan") {
     const ranges = msg.ranges as ArrayLike<number>;
     const n = ranges.length;
