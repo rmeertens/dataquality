@@ -36,7 +36,7 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`.
 
 ## Open example recordings
 
-The landing page offers one-click open recordings (car, quadruped, humanoid, robot arms, shuttle bus, underwater ROV, lunar rover, two drones, warehouse AMR), downloaded by the browser straight from Hugging Face. The list with sources and licences is in `src/ui/examples.ts`. Any CORS-enabled MCAP can also be opened with `?url=https://…/file.mcap`.
+The landing page offers one-click open recordings (car, quadruped, humanoid, robot arms, shuttle bus, underwater ROV, lunar rover, two drones, warehouse AMR, Unitree Go2, dexterous hands, handheld RGB-D rig), downloaded by the browser straight from Hugging Face. The list with sources and licences is in `src/ui/examples.ts`. Any CORS-enabled MCAP can also be opened with `?url=https://…/file.mcap`.
 
 ## Zooming
 

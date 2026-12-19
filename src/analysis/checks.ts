@@ -5,6 +5,7 @@ import { GRID_H, GRID_W } from "./image";
 import { fmt, llaToLocal, median, quantile, rateStats, sortedCopy } from "./stats";
 import { pickBaseFrame } from "./tf";
 import { moreChecks } from "./checks2";
+import { evenMoreChecks } from "./checks3";
 
 export type Status = "fail" | "warn" | "pass" | "info";
 
@@ -1227,6 +1228,7 @@ export function runChecks(a: Analysis): Check[] {
   guard("artifacts", () => artifactChecks(a, out));
   guard("file", () => fileChecks(a, out));
   moreChecks(a, out, guard);
+  evenMoreChecks(a, out, guard);
   return out;
 }
 

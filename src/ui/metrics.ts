@@ -118,6 +118,23 @@ export const METRICS: Metric[] = [
     visual: ["Timing: every plot and the timeline zoom together (drag, scroll, double-click to reset)"],
   },
   {
+    topic: "Consistency over the whole run",
+    note: "A sensor that is fine on average can still be wrong for a minute, and a calibration can contradict itself.",
+    automatic: [
+      "Rate per 10 windows of the recording: slow stretches and drift over time",
+      "Achieved rate against the nearest standard sensor rate",
+      "Left and right cameras: paired frames and stamp difference",
+      "Resolution of the stamps; stamps that are counted out rather than measured",
+      "Camera info: distortion model vs coefficients, K vs P, rotation matrix, skew",
+      "Stereo pairs: baseline from P or TF, matching intrinsics",
+      "Frame names: leading slash, whitespace, names differing only in case, sensors without a frame",
+      "Two cameras showing the same picture, exposure hunting, one camera softer than its siblings",
+      "Point cloud fields (intensity, ring, per-point time), half or double sweeps per message",
+      "Topic names, recording length, camera info without its camera",
+    ],
+    visual: ["Timing", "Cameras", "Frames"],
+  },
+  {
     topic: "IMU, GNSS and odometry (beyond the talk)",
     note: "The signals localisation is built on have to be alive, finite and consistent with each other.",
     automatic: [
@@ -126,13 +143,14 @@ export const METRICS: Metric[] = [
       "Poses: NaN positions, non-unit quaternions, impossible speed or acceleration",
       "Odometry velocity integrated vs distance from its own positions",
       "Distance travelled according to each position source",
+      "IMU rate, GNSS positions that freeze or jump in altitude, robot height and tilt",
     ],
     visual: ["Trajectory: scroll to zoom, drag to pan"],
   },
   {
     topic: "Robot state and self-reports (beyond the talk)",
     note: "The robot often already told you what was wrong.",
-    automatic: ["Joint positions that jump, never move or are NaN", "Warnings and errors in diagnostics", "Errors in /rosout and other log topics"],
+    automatic: ["Joint positions that jump, never move or are NaN", "Warnings and errors in diagnostics", "Errors in /rosout and other log topics", "Battery level and voltage", "Commands recorded next to the state", "Robot model (URDF) stored with the joints"],
     visual: [],
   },
 ];

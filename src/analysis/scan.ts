@@ -55,7 +55,7 @@ class F32 {
 
 export const SECTORS = 72;
 
-const EXTRA_SCHEMAS = new Set(["sensor_msgs/JointState", "rosgraph_msgs/Log", "rcl_interfaces/Log", "diagnostic_msgs/DiagnosticArray", "foxglove.Log"]);
+const EXTRA_SCHEMAS = new Set(["sensor_msgs/JointState", "rosgraph_msgs/Log", "rcl_interfaces/Log", "diagnostic_msgs/DiagnosticArray", "foxglove.Log", "sensor_msgs/BatteryState"]);
 
 function covState(c: any): string {
   if (c == undefined || c.length === 0) return "absent";
@@ -167,6 +167,7 @@ export interface TopicInfo {
   /** ROS 2 QoS the topic was offered with, when the recorder stored it. */
   qos?: { reliability?: string; durability?: string; depth?: number };
   joints?: JointStats;
+  battery?: { n: number; first: number; last: number; min: number; minAt: number; minVoltage: number; maxVoltage: number };
   logs?: LogStats;
   diagnostics?: LogStats;
   image?: { samples: ImageSample[]; encoding: string; compressed: boolean; repeated: number; sizes: Set<string>; error?: string };
@@ -534,6 +535,20 @@ export async function analyze(
           acc.lastJoints = pos;
         }
         acc.lastJointNames = key;
+      } else if (info.schema === "sensor_msgs/BatteryState") {
+        const pct = Number(msg.percentage);
+        const v = Number(msg.voltage);
+        const bt = (info.battery ??= { n: 0, first: pct, last: pct, min: Infinity, minAt: NaN, minVoltage: Infinity, maxVoltage: -Infinity });
+        bt.n++;
+        bt.last = pct;
+        if (pct < bt.min) {
+          bt.min = pct;
+          bt.minAt = t;
+        }
+        if (Number.isFinite(v)) {
+          if (v < bt.minVoltage) bt.minVoltage = v;
+          if (v > bt.maxVoltage) bt.maxVoltage = v;
+        }
       } else if (info.schema === "diagnostic_msgs/DiagnosticArray") {
         const d = (info.diagnostics ??= { levels: [0, 0, 0, 0], top: new Map() });
         for (const st of msg.status ?? []) {
