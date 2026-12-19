@@ -1,0 +1,101 @@
+/** The list of metrics distilled from the talk, and where each one is checked. */
+export interface Metric {
+  topic: string;
+  talk: string;
+  automatic: string[];
+  visual: string[];
+}
+
+export const TALK_URL = "https://archive.fosdem.org/2026/schedule/event/DJK8WL-calibrate-good-times/";
+
+export const METRICS: Metric[] = [
+  {
+    topic: "Time between samples",
+    talk: "Monitor time between samples: if there is a large gap between images you are probably dropping them. Put the check in place before you add sensors and your buffers overflow.",
+    automatic: [
+      "Rate of every topic (1 / median period) and whether it is periodic",
+      "Jitter of the period",
+      "Largest gap, number of gaps and estimated dropped messages, with the time of each burst",
+      "Sensors that start late or stop early",
+    ],
+    visual: ["Timing: message timeline with gaps in red, period-over-time plot per topic"],
+  },
+  {
+    topic: "Timestamps",
+    talk: "Is your reference time common between sensors? Are you sure we are in 1 January 1970? Decide and understand what your timestamp represents: trigger, receive, publish or record time. Check all your timestamping code.",
+    automatic: [
+      "Sensor messages carry a header stamp at all",
+      "Stamps that are zero or on another epoch than the recording (1970, time since boot)",
+      "Offset between header stamp and record time per topic, its spread and its drift: one common clock?",
+      "Stamps that go backwards or repeat",
+      "What the stamp looks like (acquisition vs. receive time), and whether publish_time differs from log_time",
+      "Phase between cameras and lidars of the same rate: triggered together or free-running",
+    ],
+    visual: ["Timing: latency (log − stamp) over time per topic", "LiDAR on camera: time-offset slider to find a stamp that is off"],
+  },
+  {
+    topic: "Calibration",
+    talk: "Intrinsics and extrinsics. Log raw and store the calibration with the dataset.",
+    automatic: [
+      "Every camera has a CameraInfo / CameraCalibration, with a sane K, principal point, distortion and matching resolution",
+      "Intrinsics that look like nominal values, or change mid-recording",
+      "All sensor frames are connected in one transform tree; identity (placeholder) extrinsics; invalid quaternions",
+    ],
+    visual: ["LiDAR on camera", "Ground projection", "Frames: transform tree in 3D"],
+  },
+  {
+    topic: "Coordinate systems",
+    talk: "Understand which coordinate system you are using; mistakes upon mistakes cancel out. Is that sensor the sensor you think, e.g. left/right? Right side up?",
+    automatic: [
+      "IMU gravity axis and magnitude: is z up, are the units m/s²",
+      "Cameras and lidars named left/right/front/rear are mounted and looking that way (ISO 8855: x forward, y left, z up)",
+      "Camera frames follow the optical convention and are not upside down",
+      "The robot moves along +x of its own frame",
+    ],
+    visual: ["Frames: axes of every frame (x red, y green, z blue)", "Cameras: all cameras side by side"],
+  },
+  {
+    topic: "Cameras",
+    talk: "Automate cheap checks: blur, FPS, drops, occlusion. Are your sensors clean, working, attached?",
+    automatic: [
+      "Sharpness (variance of the Laplacian) over time, frames far softer than usual",
+      "Exposure: brightness, crushed blacks, blown highlights",
+      "Frozen (repeated) frames and resolution changes",
+      "Regions of the image that never show any texture (blocked or dirty lens)",
+    ],
+    visual: ["Cameras: every camera at the same instant, sharpness and brightness trends, blend two cameras (stereo)"],
+  },
+  {
+    topic: "LiDAR",
+    talk: "Common issues: bad lidar-to-vehicle and lidar-to-lidar calibration, dirty or blocked lidar not detected, unrealistic expectations of point density. It is hard to show 3D problems on a 2D screen.",
+    automatic: [
+      "Valid points per scan, scans with far fewer returns, slow decline (dirt)",
+      "Share of invalid (NaN / zero) points",
+      "Azimuth sectors that are blind all the time, or lose their returns for a while",
+      "Range actually achieved: median, 95th percentile, farthest return",
+    ],
+    visual: ["LiDAR 3D: all lidars in one frame, coloured per sensor, with accumulation over time", "Cross-checks: LiDAR on camera, Ground projection"],
+  },
+  {
+    topic: "Cross-visualisation",
+    talk: "Visualise sensors with respect to each other: plot lidar points on the camera; project cameras down to the ground and see whether they flow over into each other.",
+    automatic: ["Not automatable: these are the checks you do by eye"],
+    visual: ["LiDAR on camera", "Ground projection: all cameras warped onto the ground plane, with lidar on top", "Cameras: blend two cameras"],
+  },
+  {
+    topic: "Start and end of runs",
+    talk: "Does the robot start the next run where the previous one ended, or does it magically teleport?",
+    automatic: [
+      "Position jumps within a run on every pose, odometry and GPS topic",
+      "Start and end position, distance travelled",
+      "With several files dropped: distance between the end of one run and the start of the next",
+    ],
+    visual: ["Trajectory: path of every run with start, end and jumps"],
+  },
+  {
+    topic: "Versioned artifacts",
+    talk: "Version artifacts: configs + calibrations + datasets + code revisions.",
+    automatic: ["Calibration, configuration and code revision are present in topics, MCAP metadata or attachments"],
+    visual: [],
+  },
+];
