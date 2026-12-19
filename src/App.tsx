@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { analyze, type Analysis } from "./analysis/scan";
 import { fmt } from "./analysis/stats";
 import { openMcap } from "./mcap/reader";
+import { EXAMPLES } from "./ui/examples";
 import { Cameras } from "./ui/Cameras";
 import { Frames } from "./ui/Frames";
 import { Ground } from "./ui/Ground";
@@ -81,17 +82,35 @@ export function App() {
     if (files.length) void load(files);
   };
 
-  const loadDemo = async () => {
+  const loadUrl = async (url: string, name: string) => {
     try {
-      setProgress({ name: "demo.mcap", fraction: 0, label: "Downloading" });
-      const res = await fetch(`${import.meta.env.BASE_URL}demo.mcap`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await load([{ blob: await res.blob(), name: "demo.mcap" }]);
+      setError("");
+      setProgress({ name, fraction: 0, label: "Downloading" });
+      const res = await fetch(url);
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const total = Number(res.headers.get("content-length")) || 0;
+      const parts: Uint8Array<ArrayBuffer>[] = [];
+      let got = 0;
+      const reader = res.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value as Uint8Array<ArrayBuffer>);
+        got += value.byteLength;
+        setProgress({ name, fraction: total ? got / total : 0, label: `Downloading (${fmt.bytes(got)}${total ? ` of ${fmt.bytes(total)}` : ""})` });
+      }
+      await load([{ blob: new Blob(parts), name }]);
     } catch (err: any) {
       setProgress(undefined);
-      setError(`Could not load the demo recording: ${err?.message ?? err}`);
+      setError(`Could not load ${name}: ${err?.message ?? err}`);
     }
   };
+
+  useEffect(() => {
+    // ?url=https://.../file.mcap opens a remote recording directly (the server must allow CORS).
+    const url = new URLSearchParams(location.search).get("url");
+    if (url) void loadUrl(url, decodeURIComponent(url.split("/").pop()!.split("?")[0]!) || "remote.mcap");
+  }, []);
 
   useEffect(() => {
     const over = (e: DragEvent) => {
@@ -173,10 +192,23 @@ export function App() {
           <div>or click to choose. Several files are treated as consecutive runs.</div>
           <div class="dz-small">Files are read in your browser and never uploaded.</div>
         </div>
-        <button class="demo" onClick={loadDemo}>
-          Try the demo recording (11 MB, with deliberate faults)
-        </button>
         {error && <p class="error">{error}</p>}
+        <h2>Or try an open recording</h2>
+        <div class="examples">
+          {EXAMPLES.map((e) => (
+            <button class="example" onClick={() => loadUrl(e.url.startsWith("http") ? e.url : import.meta.env.BASE_URL + e.url, e.file)}>
+              <span class="ex-robot">{e.robot}</span>
+              <span class="ex-title">{e.title}</span>
+              <span class="ex-desc">{e.sensors}</span>
+              <span class="ex-meta">
+                {e.size} · {e.license} ·{" "}
+                <a href={e.source} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()}>
+                  source
+                </a>
+              </span>
+            </button>
+          ))}
+        </div>
         <h2>What is checked</h2>
         <MetricList />
       </div>

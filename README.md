@@ -33,3 +33,7 @@ node scripts/make-demo.mjs   # regenerates public/demo.mcap, a synthetic recordi
 ```
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`.
+
+## Open example recordings
+
+The landing page offers one-click open recordings (car, quadruped, humanoid, robot arm, shuttle bus, underwater ROV, simulated lunar rover), downloaded by the browser straight from Hugging Face. The list with sources and licences is in `src/ui/examples.ts`. Any CORS-enabled MCAP can also be opened with `?url=https://…/file.mcap`.
