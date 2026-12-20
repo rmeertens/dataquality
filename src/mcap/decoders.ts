@@ -80,8 +80,23 @@ export function makeDecoder(schema: SchemaLike | undefined, messageEncoding: str
     const root = (protobuf.Root as any).fromDescriptor(set) as protobuf.Root;
     const type = root.lookupType(schema.name);
     return {
-      decode: (data) => type.toObject(type.decode(data), { longs: Number, defaults: true, enums: Number }),
+      decode: (data) => snakeKeys(type.toObject(type.decode(data), { longs: Number, defaults: true, enums: Number })),
     };
   }
   throw new Error(`unsupported message encoding "${messageEncoding}"`);
+}
+
+/** protobufjs turns frame_id into frameId; the rest of the code expects the names from the .proto file. */
+function snakeKeys(v: any): any {
+  if (Array.isArray(v)) {
+    if (v.length && typeof v[0] === "object" && v[0] !== null) for (let i = 0; i < v.length; i++) v[i] = snakeKeys(v[i]);
+    return v;
+  }
+  if (!v || typeof v !== "object" || ArrayBuffer.isView(v)) return v;
+  const out: any = {};
+  for (const k in v) {
+    const sk = /[a-z0-9][A-Z]/.test(k) ? k.replace(/([a-z0-9])([A-Z])/g, (_, a, b) => `${a}_${b.toLowerCase()}`) : k;
+    out[sk] = snakeKeys(v[k]);
+  }
+  return out;
 }
